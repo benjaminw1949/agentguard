@@ -16,6 +16,8 @@ agentguard-test --help
 
 Try the [five-minute local evaluation](docs/quickstart.md). Report reproducible defects and feature requests through the repository issue templates.
 
+See a [maintainer-run engineering case study](docs/case-study-pr1.md) for an actual project change evaluated with multiple checks.
+
 ## Run from source
 ```sh
 python3 -m agentguard.test_runner --start-directory tests
