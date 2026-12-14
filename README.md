@@ -12,6 +12,10 @@ agentguard-collect --help
 agentguard-test --help
 ```
 
+## Evaluate the tool
+
+Try the [five-minute local evaluation](docs/quickstart.md). Report reproducible defects and feature requests through the repository issue templates.
+
 ## Run from source
 ```sh
 python3 -m agentguard.test_runner --start-directory tests
