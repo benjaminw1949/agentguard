@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "tests": {
+      "status": "pass",
+      "artifacts": [
+        {
+          "path": "test.log",
+          "sha256": "b716c6d4a3182050898ae352d08da428d62ad3981142f5aa830680723efeb4e4"
+        }
+      ]
+    }
+  }
+}

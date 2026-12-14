@@ -1,0 +1,28 @@
+name: Evidence validation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect actual test evidence
+        run: python3 scripts/collect_test_evidence.py --output "${RUNNER_TEMP}/agentguard-evidence"
+      - name: Check test evidence and source commit
+        run: python3 -m agentguard --policy policies/ci.json --evidence "${RUNNER_TEMP}/agentguard-evidence/manifest.json" --root "${RUNNER_TEMP}/agentguard-evidence" --expected-commit "$(git rev-parse HEAD)"
+      - name: Installed package smoke
+        run: |
+          set -eu
+          BUILD="$(mktemp -d)"
+          mkdir "$BUILD/source"
+          git archive HEAD | tar -xf - -C "$BUILD/source"
+          python3 -m venv "$BUILD/venv"
+          "$BUILD/venv/bin/python" -m pip install --disable-pip-version-check --no-deps "$BUILD/source"
+          python3 scripts/smoke_installed.py --bin-dir "$BUILD/venv/bin"

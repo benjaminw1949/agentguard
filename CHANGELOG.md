@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0a5 — initial public alpha
+
+- Offline validation of required checks, exit codes, SHA-256 artifact digests and source commit bindings.
+- Explicit-command evidence collection in a reviewed, isolated Git checkout.
+- Guarded unittest runner rejecting empty or entirely skipped test suites.
+- Three CLI commands: agentguard, agentguard-collect, agentguard-test.
+- Regression tests and installed-package smoke tests covering successful and rejected evidence.
+- Apache License 2.0.
+
+Earlier development iterations are not imported into this public repository. This is an alpha; see SECURITY.md for trust boundaries.
