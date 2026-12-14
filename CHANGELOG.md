@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0a6 — multi-check evidence candidate
+
+- Add policy-bound evidence merge with same-commit validation and original input preservation.
+- Add negative regression coverage for duplicate, incomplete, changed and failed evidence.
+
 ## 0.1.0a5 — initial public alpha
 
 - Offline validation of required checks, exit codes, SHA-256 artifact digests and source commit bindings.

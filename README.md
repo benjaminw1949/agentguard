@@ -10,6 +10,7 @@ python3 -m pip install .
 agentguard --help
 agentguard-collect --help
 agentguard-test --help
+agentguard-merge --help
 ```
 
 ## Evaluate the tool

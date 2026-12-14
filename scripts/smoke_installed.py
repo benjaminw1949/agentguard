@@ -44,6 +44,15 @@ def main():
             if validated.returncode != expected:
                 raise RuntimeError(f"{name}: validation returned {validated.returncode}, expected {expected}")
             print(f"INSTALLED_SMOKE {name}: PASS", flush=True)
+            if name == "real":
+                second = base / "second"
+                subprocess.run([str(bin_dir / "agentguard-collect"), "--repo", str(repo), "--output", str(second), "--check", "second-check", "--expected-commit", head, "--", str(bin_dir / "agentguard-test"), "--start-directory", "tests"], cwd=base, check=True)
+                combined_policy = base / "combined-policy.json"
+                combined_policy.write_text(json.dumps({"required_checks": ["unit-tests", "second-check"], "require_commit": True, "require_exit_code": True}))
+                combined = base / "combined"
+                subprocess.run([str(bin_dir / "agentguard-merge"), "--input", str(out), "--input", str(second), "--output", str(combined), "--policy", str(combined_policy), "--expected-commit", head], cwd=base, check=True)
+                subprocess.run([str(bin_dir / "agentguard"), "--policy", str(combined_policy), "--evidence", str(combined / "manifest.json"), "--root", str(combined), "--expected-commit", head], cwd=base, check=True)
+                print("INSTALLED_SMOKE merge: PASS", flush=True)
     return 0
 
 
