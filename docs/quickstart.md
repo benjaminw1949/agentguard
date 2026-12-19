@@ -25,7 +25,7 @@ git -c user.name=Demo -c user.email=demo@example.invalid commit -qm "Add a teste
 POLICY="$DEMO/policy.json"
 printf '%s\n' '{"required_checks":["unit-tests"],"require_commit":true,"require_exit_code":true}' > "$POLICY"
 collect_demo() {
-  agentguard-collect --repo "$PWD" --output "$DEMO/$1" --check unit-tests --expected-commit "$EXPECTED_COMMIT" -- agentguard-test --start-directory tests
+  PYTHONDONTWRITEBYTECODE=1 agentguard-collect --repo "$PWD" --output "$DEMO/$1" --check unit-tests --expected-commit "$EXPECTED_COMMIT" -- agentguard-test --start-directory tests
 }
 validate_demo() {
   agentguard --policy "$POLICY" --evidence "$DEMO/$1/manifest.json" --root "$DEMO/$1" --expected-commit "$EXPECTED_COMMIT"
@@ -34,6 +34,8 @@ EXPECTED_COMMIT="$(git rev-parse HEAD)"
 collect_demo first
 validate_demo first
 ```
+
+The collector disables bytecode writes for this fresh fixture so rapid edits cannot reuse a stale test module. This setting alone does not prevent reading an existing cache. Start with a fresh checkout.
 
 Expect one passing test and a final `PASS`. Open `$DEMO/first/check.log` to see what actually ran. The demo trusts its own fixture commit. In production use a separately approved commit and policy.
 

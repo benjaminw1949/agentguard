@@ -56,4 +56,4 @@ Stop on any error. Expect two passing records and final `PASS`. Inspect both ori
 
 The collector runs the explicit command with the runner's privileges and environment. Use disposable isolated runners without secrets. Never execute agent-generated shell strings or unreviewed code with privileged credentials. A clean checkout cannot rule out ignored files, transient writes or malicious concurrent writers. Timeouts terminate the direct child and may leave descendants running. Inspect logs privately. See [SECURITY.md](../SECURITY.md).
 
-For Python projects, commit a narrow bytecode ignore rule or disable bytecode generation on the reviewed runner. Keep checks for tracked changes enabled.
+For Python projects use a fresh checkout without old bytecode caches. A rapid same-size edit can reuse a stale module from an ignored cache. Disabling bytecode writes alone does not prevent reading an existing cache. Use a narrow bytecode ignore rule or disable bytecode writes on the reviewed runner. Keep checks for tracked changes enabled.
