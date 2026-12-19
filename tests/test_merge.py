@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 import json
 import tempfile
 import unittest
@@ -52,6 +53,38 @@ class MergeTests(unittest.TestCase):
         self.modify(self.b, lambda x: x["checks"].update(tests=x["checks"].pop("docs")))
         self.reject()
 
+    def test_deterministic_across_permutations(self):
+        extra = self.make("extra", "lint")
+        record = load(extra / "manifest.json")["checks"]["lint"]
+        self.modify(self.a, lambda x: x["checks"].update(lint=record))
+        data = b"distinct artifact"
+        (self.a / "other.log").write_bytes(data)
+        self.modify(self.a, lambda x: x["checks"]["tests"]["artifacts"].append(
+            {"path": "other.log", "sha256": hashlib.sha256(data).hexdigest()}))
+        baseline = None
+        for index, (reverse_inputs, reverse_checks, reverse_artifacts) in enumerate(
+                itertools.product((False, True), repeat=3)):
+            with self.subTest(inputs=reverse_inputs, checks=reverse_checks, artifacts=reverse_artifacts):
+                manifest = load(self.a / "manifest.json")
+                manifest["checks"] = dict(sorted(manifest["checks"].items(), reverse=reverse_checks))
+                manifest["checks"]["tests"]["artifacts"].sort(
+                    key=lambda entry: entry["path"], reverse=reverse_artifacts)
+                (self.a / "manifest.json").write_text(json.dumps(manifest))
+                policy = {**POLICY, "required_checks": ["tests", "docs", "lint"]}
+                if reverse_checks:
+                    policy["required_checks"].reverse()
+                output = self.base / f"merged-{index}"
+                result = merge([self.b, self.a] if reverse_inputs else [self.a, self.b],
+                               output, policy, HEAD)
+                self.assertEqual(validate(policy, result, output, HEAD), [])
+                snapshot = {p.relative_to(output).as_posix(): p.read_bytes()
+                            for p in output.rglob("*") if p.is_file()}
+                if baseline is None:
+                    baseline = snapshot
+                self.assertEqual(snapshot, baseline)
+        self.assertEqual(list(result["checks"]), ["docs", "lint", "tests"])
+        self.assertEqual(len(baseline), 5)
+
     def test_mismatched_commit(self):
         self.modify(self.b, lambda x: x.update(commit="b" * 40))
         self.reject()
@@ -83,6 +116,21 @@ class MergeTests(unittest.TestCase):
 
     def test_duplicate_directory(self):
         self.reject(sources=[self.a, self.a])
+
+    def test_overlapping_directories(self):
+        nested = self.make("a/nested", "docs")
+        alias = self.base / "alias"
+        alias.symlink_to(nested, target_is_directory=True)
+        before = {p.relative_to(self.a): p.read_bytes()
+                  for p in self.a.rglob("*") if p.is_file()}
+        for child in (nested, alias):
+            for sources in ([self.a, child], [child, self.a]):
+                with self.subTest(sources=sources):
+                    with self.assertRaisesRegex(ValueError, "overlapping input directories"):
+                        merge(sources, self.output, POLICY, HEAD)
+                    self.assertFalse(self.output.exists())
+        self.assertEqual(before, {p.relative_to(self.a): p.read_bytes()
+                                  for p in self.a.rglob("*") if p.is_file()})
 
     def test_output_inside_input(self):
         self.reject(output=self.a / "out")

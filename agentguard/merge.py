@@ -21,14 +21,16 @@ def merge(sources, output, policy, expected_commit):
     roots = [p.resolve(strict=True) for p in sources]
     if len(set(roots)) != len(roots):
         raise ValueError("duplicate input directory")
+    if any(a.is_relative_to(b) or b.is_relative_to(a)
+           for i, a in enumerate(roots) for b in roots[i + 1:]):
+        raise ValueError("overlapping input directories")
     output = output.resolve()
     if output.exists() or any(output.is_relative_to(r) or r.is_relative_to(output) for r in roots):
         raise ValueError("output must be new and separate from inputs")
     required = policy.get("required_checks")
     if not isinstance(required, list) or not required or any(not isinstance(n, str) or not CHECK.fullmatch(n) for n in required) or len(set(required)) != len(required):
         raise ValueError("policy requires unique, canonical check names")
-    checks = {}
-    files = []
+    inputs = {}
     for root in roots:
         manifest = load(artifact_path(root, "manifest.json"))
         if manifest.get("commit") != expected_commit:
@@ -37,24 +39,27 @@ def merge(sources, output, policy, expected_commit):
         if not isinstance(records, dict) or not records:
             raise ValueError("input has no checks")
         for name, item in records.items():
-            if not CHECK.fullmatch(name) or name in checks or len(checks) >= MAX_CHECKS:
+            if not CHECK.fullmatch(name) or name in inputs or len(inputs) >= MAX_CHECKS:
                 raise ValueError("invalid, duplicate or excessive checks")
             strict = {"required_checks": [name], "require_commit": True, "require_exit_code": True}
             errors = validate(strict, manifest, root, expected_commit)
             if errors:
                 raise ValueError("; ".join(errors))
-            if item.get("problems", []) != []:
-                raise ValueError("input check declares problems")
-            artifacts = []
-            for entry in item["artifacts"]:
-                if len(files) >= MAX_FILES:
-                    raise ValueError("too many artifacts")
-                dest = f"check-{len(checks)+1:03d}/artifact-{len(artifacts)+1:03d}"
-                files.append((artifact_path(root, entry["path"]), dest, entry["sha256"]))
-                artifacts.append({"path": dest, "sha256": entry["sha256"]})
-            checks[name] = {"status": "pass", "exit_code": 0, "artifacts": artifacts, "problems": []}
-    if set(checks) != set(required):
+            inputs[name] = (root, item)
+    if set(inputs) != set(required):
         raise ValueError("input check set must match policy exactly")
+    checks = {}
+    files = []
+    for name in sorted(inputs):
+        root, item = inputs[name]
+        artifacts = []
+        for entry in sorted(item["artifacts"], key=lambda entry: entry["path"]):
+            if len(files) >= MAX_FILES:
+                raise ValueError("too many artifacts")
+            dest = f"check-{len(checks)+1:03d}/artifact-{len(artifacts)+1:03d}"
+            files.append((artifact_path(root, entry["path"]), dest, entry["sha256"]))
+            artifacts.append({"path": dest, "sha256": entry["sha256"]})
+        checks[name] = {"status": "pass", "exit_code": 0, "artifacts": artifacts, "problems": []}
     result = {"commit": expected_commit, "checks": checks}
     encoded = (json.dumps(result, indent=2) + "\n").encode("utf-8")
     if len(encoded) > MAX_JSON:

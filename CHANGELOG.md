@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0a6 — multi-check evidence candidate
+## 0.1.0a7 — 2026-12-19 · Alpha
+
+- Preserve deterministic merge ordering and reject overlapping input roots.
+- Add a separate optional enum-only advisory CLI, vendor-neutral adapter interface and deterministic fallback.
+- Add an explicitly opted-in NVIDIA Nemotron Decision adapter against the verified official schema; one synthetic hosted request verified the response contract.
+- Cover timeout, malformed responses, unknown classifications, fallback, privacy and independent core validation without new dependencies.
+- Keep mandatory repair and review classifications local and attribute them to deterministic rules.
+- Reject a passing check with a nonempty or malformed `problems` field, including in standalone validation. Older manifests without this optional field remain supported.
+
+## 0.1.0a6 — multi-check evidence candidate (unreleased, included in a7)
 
 - Add policy-bound evidence merge with same-commit validation and original input preservation.
 - Add negative regression coverage for duplicate, incomplete, changed and failed evidence.

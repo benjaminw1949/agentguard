@@ -13,6 +13,18 @@ def main():
     bin_dir = args.bin_dir.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="agentguard-smoke-") as tmp:
         base = Path(tmp)
+        advisory = subprocess.run([str(bin_dir / "agentguard-decision"), "--validation", "fail",
+                                   "--action", "delete", "--risk", "high"], cwd=base,
+                                  capture_output=True, text=True, check=True)
+        result = json.loads(advisory.stdout)
+        if result != {"advisory_only": True, "classification": "repair_evidence",
+                      "source": "deterministic", "reason": "local_rules"}:
+            raise RuntimeError("unexpected installed advisory result")
+        rejected = subprocess.run([str(bin_dir / "agentguard-decision"), "--validation", "private-invalid"],
+                                  cwd=base, capture_output=True, text=True)
+        if rejected.returncode != 2 or "private-invalid" in rejected.stdout + rejected.stderr:
+            raise RuntimeError("installed advisory argument privacy failed")
+        print("INSTALLED_SMOKE advisory: PASS", flush=True)
         repo = base / "target"
         repo.mkdir()
         tests = repo / "tests"
