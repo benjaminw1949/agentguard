@@ -91,6 +91,9 @@ def validate(policy, evidence, root, expected_commit=None):
         if not isinstance(item, dict) or item.get("status") != "pass":
             errors.append(name + ": missing or non-pass status")
             continue
+        if item.get("problems", []) != []:
+            errors.append(name + ": declared problems or invalid problems list")
+            continue
         if policy.get("require_exit_code") is True or "exit_code" in item:
             code = item.get("exit_code")
             if type(code) is not int or code != 0:

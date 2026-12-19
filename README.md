@@ -1,41 +1,73 @@
-# ORQANTA AgentGuard
-Vendor-neutral offline release-evidence validation for engineering and AI-assisted development. Verify required check declarations, artifact SHA-256 values, and an independently supplied source commit. Python 3.10+, no runtime dependencies.
+# AgentGuard by ORQANTA
 
-## Install from a reviewed source checkout
-Clone the public repository and review the version before installation. Git and Python 3.10 or later are required for the evidence collector.
+**The Governance and Execution Safety Layer for Autonomous AI Coding Agents**
+
+AgentGuard checks whether the required checks for a specific Git commit have passing records and intact artifacts. It runs offline on Python 3.10+ with no runtime dependencies. This alpha covers evidence collection, merging and validation. Your runner still owns isolation, review and authorization.
+
+## Try it without installing
+
+From a reviewed checkout, run this synthetic example in a POSIX shell. No account, API key or agent is required.
+
 ```sh
+python3 -m agentguard --policy examples/policy.json --evidence examples/evidence.json --root examples
+```
+
+Expect `"status": "PASS"` and exit 0. An invalid record returns `FAIL` and exit 1. The [five-minute walkthrough](docs/quickstart.md) runs a real test, breaks it, rejects stale evidence and recovers.
+
+## Install the alpha
+
+Start in a fresh directory with Git and Python 3.10+ including `venv`. Review the [release](https://github.com/benjaminw1949/agentguard/releases) and source before installation. Building from source may download setuptools.
+
+```sh
+git clone --branch v0.1.0a7 --depth 1 https://github.com/benjaminw1949/agentguard.git
+cd agentguard
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install .
 agentguard --help
 agentguard-collect --help
 agentguard-test --help
+agentguard-merge --help
+agentguard-decision --help
 ```
 
-## Evaluate the tool
+For an offline installation, use the downloaded release wheel in a fresh, activated environment, from the directory containing the wheel.
 
-Try the [five-minute local evaluation](docs/quickstart.md). Report reproducible defects and feature requests through the repository issue templates.
-
-See a [maintainer-run engineering case study](docs/case-study-pr1.md) for an actual project change evaluated with multiple checks.
-
-## Run from source
 ```sh
-python3 -m agentguard.test_runner --start-directory tests
-python3 -m agentguard --policy examples/policy.json --evidence examples/evidence.json --root examples
+python3 -m pip install --no-index --no-deps ./orqanta_agentguard-0.1.0a7-py3-none-any.whl
 ```
-The example is synthetic. Exit 0 means required declarations and digests match; exit 1 means validation failed.
 
-## Actual CI evidence
-From a committed clean checkout, use a fresh evidence folder outside the repository:
+## How it works
+
+```text
+Reviewed Git checkout + approved command
+                 |
+        agentguard-collect   (one isolated run per check)
+                 |
+         manifests + logs
+                 |
+        agentguard-merge     (optional, same commit only)
+                 |
+                 v
+Trusted policy + expected commit -> agentguard -> PASS or FAIL -> reviewer
+```
+
+The [portable workflow](docs/agent-workflow.md) includes Codex, Claude Code and OpenCode instruction examples. They use the same CLI. The separate [advisory command](docs/advisory-decision.md) defaults to local rules. Its experimental NVIDIA adapter requires explicit opt-in and cannot change the gate.
+
+## Check this repository
+
+Run from a clean, committed checkout with a fresh evidence directory outside it. This self-check uses the checkout's own HEAD for demonstration. A release controller must supply an independently approved revision.
+
 ```sh
 EVIDENCE="$(mktemp -d)/evidence"
 python3 scripts/collect_test_evidence.py --output "$EVIDENCE"
 python3 -m agentguard --policy policies/ci.json --evidence "$EVIDENCE/manifest.json" --root "$EVIDENCE" --expected-commit "$(git rev-parse HEAD)"
 ```
-The collector runs the project's actual test suite, captures its output, checks the checkout before and after execution, and binds a numeric exit code to the evidence. See [the portable AI-assisted workflow](docs/agent-workflow.md) for use in other Git projects. The included GitHub Actions configuration runs this workflow; remote execution must be verified separately.
 
-## Trust model
-See SECURITY.md. A digest verifies integrity relative to a declaration, not authenticity. The commit field is not signed provenance. This tool does not run or orchestrate AI models. No Codex, Claude Code or OpenCode API integration is claimed. Use a trusted isolated producer and separately approved policy.
+The collector records the test log, numeric exit code and Git state before and after execution. The [maintainer case study](docs/case-study-pr1.md) shows why two independent checks can be useful. See [contributing](CONTRIBUTING.md) for the test suite, release checklist and feedback process.
 
-## License and status
-Licensed under Apache License 2.0; see [LICENSE](LICENSE). The license covers this standalone project only and does not grant trademark rights or rights in other ORQANTA products. The initial public version is an alpha prerelease. No external adoption, funding, or sponsorship is claimed. See [SECURITY.md](SECURITY.md) for reporting guidance.
+## Trust and license
+
+A digest checks integrity relative to a declaration. A dishonest producer can fabricate both. Use a trusted isolated producer and a separately approved policy. A pass alone never authorizes a merge or deployment. See [security and reporting](SECURITY.md).
+
+[Apache-2.0](LICENSE) covers this standalone project only. It grants no rights to other ORQANTA products or trademarks.

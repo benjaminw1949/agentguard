@@ -36,4 +36,4 @@ Collect each check at the same independently approved commit. A trusted operator
 
 ## Limits and follow-up
 
-The link check does not verify external websites, Markdown anchors, all Markdown syntax, or accessibility. The combined evidence is not signed and relies on a trusted producer. The exercise validates this project's own workflow, not external adoption. It also exposes a usability opportunity: a first-class way to combine multiple checks without manually assembling manifests. No such feature is claimed in this alpha.
+The link check does not verify external websites, Markdown anchors, all Markdown syntax, or accessibility. The combined evidence is not signed and relies on a trusted producer. The exercise validates this project's own workflow, not external adoption. It also exposes a usability opportunity: a first-class way to combine multiple checks without manually assembling manifests. The evaluated revision lacked this feature. See the [multi-check workflow](agent-workflow.md) for the subsequent merger.

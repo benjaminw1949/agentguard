@@ -29,6 +29,15 @@ class GateTests(unittest.TestCase):
         self.evidence["checks"]["tests"]["status"] = "fail"
         self.assertTrue(self.check())
 
+    def test_pass_cannot_contradict_collector_problems(self):
+        record = self.evidence["checks"]["tests"]
+        for problems in (["checkout changed during command"], None, False, {}, ""):
+            with self.subTest(problems=problems):
+                record["problems"] = problems
+                self.assertTrue(self.check())
+        record["problems"] = []
+        self.assertEqual(self.check(), [])
+
     def test_no_artifacts(self):
         self.evidence["checks"]["tests"]["artifacts"] = []
         self.assertTrue(self.check())

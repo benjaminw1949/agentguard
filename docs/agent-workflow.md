@@ -1,44 +1,59 @@
-# Using AgentGuard with an AI coding agent
+# A portable workflow for coding agents
 
-AgentGuard is a standalone command-line tool. The following workflow works with a human, Codex, Claude Code, OpenCode, or another tool that edits a Git repository. No agent-specific SDK or native plugin is implemented.
+The agent proposes a patch and a test plan. A trusted runner supplies the approved command, policy and expected Git commit. A reviewer inspects the code and actual logs before any merge. A model response or an agent's status message cannot replace these steps.
 
-## Separation of responsibilities
+## Three instruction examples
 
-1. Agent proposes changes and a test command; a human or trusted CI owns the acceptance policy.
-2. Review and commit changes to a dedicated branch. Use a fresh, isolated checkout for the acceptance run.
-3. A trusted runner, not the agent's self-report, selects the reviewed command and expected commit.
-4. Collect evidence outside the checkout and validate against the reviewed policy.
-5. Review actual logs and code changes before merging. A pass is not authorization to deploy.
+These are project instructions for a human-supervised CLI handoff. Native agent execution, hook behavior and instruction loading have **not been tested**. Merge the appropriate example into your existing guidance after review. Keep approval and credentials outside the agent's control.
 
-Example with a Python project (set AGENTGUARD to the path of the reviewed AgentGuard checkout, or install the package into a trusted environment and use the alternative below):
+### Codex
 
-    cd /path/to/target
-    EXPECTED_COMMIT="$(git rev-parse HEAD)"
-    OUT="$(mktemp -d)/evidence"
-    PYTHONPATH="$AGENTGUARD" python3 -m agentguard.collect --repo "$PWD" --output "$OUT" --check unit-tests --expected-commit "$EXPECTED_COMMIT" -- python3 -m agentguard.test_runner --start-directory tests
-    PYTHONPATH="$AGENTGUARD" python3 -m agentguard --policy "$AGENTGUARD/policies/ci.json" --evidence "$OUT/manifest.json" --root "$OUT" --expected-commit "$EXPECTED_COMMIT"
+In [AGENTS.md](https://developers.openai.com/codex/guides/agents-md/), for a Python project with unittest discovery:
 
-For an installed package, supply a separately reviewed external policy file (not bundled in the wheel), for example a JSON file containing {"required_checks":["unit-tests"],"require_commit":true,"require_exit_code":true}. Set POLICY to its absolute path, then run:
+> Run the guarded tests in the approved checkout. Report the candidate commit, changed files, exact test command and failures. Hand the patch to the trusted collection job. Do not edit its policy or claim acceptance from local test output.
 
-    agentguard-collect --repo "$PWD" --output "$OUT" --check unit-tests --expected-commit "$EXPECTED_COMMIT" -- agentguard-test --start-directory tests
-    agentguard --policy "$POLICY" --evidence "$OUT/manifest.json" --root "$OUT" --expected-commit "$EXPECTED_COMMIT"
+### Claude Code
 
-The bundled guarded unittest runner refuses both zero discovered tests and entirely skipped suites. For other test frameworks, use an independently reviewed command with equivalent non-empty-execution guarantees.
+In [CLAUDE.md](https://code.claude.com/docs/en/memory), for a repair after an interrupted test:
 
-The policy must come from a trusted source. The sample policy requires the named check, a full matching commit ID, and a numeric zero exit code. Use a separately approved expected commit in production, rather than letting an agent pick it.
+> Check the current branch, commit and uncommitted changes before editing. Read the last sanitized failure excerpt. Fix only the approved regression and report what remains unverified. Ask the runner to collect fresh evidence for the new commit. Preserve earlier logs.
 
-## Instructions for the agent
+### OpenCode
 
-These instructions may be included in the project's own agent guidance or pasted into a task:
+In [AGENTS.md](https://opencode.ai/docs/rules/), for a task resumed by a different model:
 
-- Do not declare acceptance solely from your own status message.
-- Report the candidate commit, actual command and test output location.
-- Do not alter the acceptance policy or evidence after execution without reviewer approval.
-- Do not push, merge or deploy based on AgentGuard alone.
-- Never include real credentials or private customer data in a report.
+> Compare the handoff commit and actual checkout. Stop on unexpected edits and ask the controller for an isolated checkout. Report which checks completed and which lack evidence. Never infer success from a previous session or retry a merge.
 
-## Security and limitations
+## Runner example using this repository
 
-The collector executes explicitly provided commands with the runner's privileges and environment; never feed it unreviewed commands, untrusted repositories or agent-generated shell strings. It is not a sandbox. A clean Git status does not prove ignored files are absent, and checks before/after cannot detect transient changes. Use disposable isolated runners, reviewed tests and a separate trusted policy. Logs may contain secrets; do not upload or publish them without review. Timeouts terminate the direct subprocess, not necessarily every descendant. The tool does not provide cryptographic attestation.
+Use the [installed commands](../README.md) in a clean, reviewed AgentGuard checkout. This exercise collects two real checks. It uses the checkout's HEAD only as a local demonstration. In CI pin the expected revision and reviewed commands independently. For another Python project substitute its approved test and documentation commands and external policy.
 
-For Python test projects, commit a reviewed .gitignore for generated bytecode (e.g. __pycache__/ and *.pyc) before the acceptance run, or configure the reviewed runner not to write bytecode. Do not suppress tracked source modifications or weaken the checkout check.
+```sh
+EXPECTED_COMMIT="$(git rev-parse HEAD)"
+RUN="$(mktemp -d)"
+TEST_EVIDENCE="$RUN/tests"
+DOC_EVIDENCE="$RUN/docs"
+COMBINED="$RUN/combined"
+POLICY="$RUN/policy.json"
+printf '%s\n' '{"required_checks":["unit-tests","documentation-links"],"require_commit":true,"require_exit_code":true}' > "$POLICY"
+agentguard-collect --repo "$PWD" --check unit-tests --expected-commit "$EXPECTED_COMMIT" --output "$TEST_EVIDENCE" -- agentguard-test --start-directory tests
+agentguard-collect --repo "$PWD" --check documentation-links --expected-commit "$EXPECTED_COMMIT" --output "$DOC_EVIDENCE" -- python3 scripts/check_links.py
+agentguard-merge --input "$TEST_EVIDENCE" --input "$DOC_EVIDENCE" --output "$COMBINED" --policy "$POLICY" --expected-commit "$EXPECTED_COMMIT"
+agentguard --policy "$POLICY" --evidence "$COMBINED/manifest.json" --root "$COMBINED" --expected-commit "$EXPECTED_COMMIT"
+```
+
+Stop on any error. Expect two passing records and final `PASS`. Inspect both original `check.log` files. The documentation check scans simple relative inline file links in tracked Markdown and fails on missing targets or zero links. It skips URLs and standalone anchors. The guarded unittest runner rejects empty and entirely skipped suites. For other frameworks use a reviewed command with equivalent safeguards.
+
+## Merge and recovery rules
+
+- Collect each check at the same approved commit. Use distinct, non-overlapping input roots and a new output outside the checkout and inputs. Symlink aliases do not make overlapping paths independent.
+- The merger requires exactly the policy's check set and integer zero exit codes. It rejects duplicate checks, stale commits, reported problems and changed digests. It copies verified artifacts to numbered paths in check-name and source-path order, preserving inputs.
+- Limits are 64 checks, 128 artifacts, 64 MiB per artifact and 256 MiB in total. Validate the combined result separately.
+- On quota loss, interruption or a failed hook, record the task, approved commit, policy, completed commands, evidence locations and remaining work. The next operator checks actual state and revalidates complete records. Use fresh directories for missing or failed checks. A new commit requires renewed review and evidence. See the [failure and recovery demo](quickstart.md).
+- On a lost merge or release response, query the authoritative PR, tag and release before retrying. Preserve conflicting worktrees. AgentGuard does not schedule, lock, authenticate reviewers or authorize retries.
+
+## Trust boundary
+
+The collector runs the explicit command with the runner's privileges and environment. Use disposable isolated runners without secrets. Never execute agent-generated shell strings or unreviewed code with privileged credentials. A clean checkout cannot rule out ignored files, transient writes or malicious concurrent writers. Timeouts terminate the direct child and may leave descendants running. Inspect logs privately. See [SECURITY.md](../SECURITY.md).
+
+For Python projects use a fresh checkout without old bytecode caches. A rapid same-size edit can reuse a stale module from an ignored cache. Disabling bytecode writes alone does not prevent reading an existing cache. Use a narrow bytecode ignore rule or disable bytecode writes on the reviewed runner. Keep checks for tracked changes enabled.
