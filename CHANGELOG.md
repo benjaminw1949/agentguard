@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0a8 — 2026-12-22 · Alpha
+
+- Add optional `agentguard-collect --repro-policy` and `agentguard-compare` for a pinned regression probe across two revisions.
+- Require the configured defect output and corrected output in separate intact records. Existing validation and merge policies are unchanged.
+- Check exact printable Unicode observations before encoding. The v2 runner rejects ambiguous surrogate strings and requires fresh comparison evidence.
+- Reject symlink merge roots, dangling output links and pre-existing collector manifests. Check merge ancestry by filesystem identity.
+- Reject overlapping directory aliases and duplicate collector options. Preserve `--repo` abbreviations and give probes stable Python arguments.
+- Include a [local Git demonstration](docs/before-after.md) and [Alpha notes](docs/releases/v0.1.0a8.md).
+
 ## 0.1.0a7 — 2026-12-19 · Alpha
 
 - Preserve deterministic merge ordering and reject overlapping input roots.

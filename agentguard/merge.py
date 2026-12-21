@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 from .cli import COMMIT, MAX_ARTIFACT, MAX_JSON, artifact_path, load, validate
-from .collect import CHECK
+from .collect import CHECK, destination, within_directory
 
 MAX_CHECKS = 64
 MAX_FILES = 128
@@ -21,11 +21,14 @@ def merge(sources, output, policy, expected_commit):
     roots = [p.resolve(strict=True) for p in sources]
     if len(set(roots)) != len(roots):
         raise ValueError("duplicate input directory")
-    if any(a.is_relative_to(b) or b.is_relative_to(a)
+    if any(within_directory(a, b) or within_directory(b, a)
            for i, a in enumerate(roots) for b in roots[i + 1:]):
         raise ValueError("overlapping input directories")
-    output = output.resolve()
-    if output.exists() or any(output.is_relative_to(r) or r.is_relative_to(output) for r in roots):
+    if any(p.is_symlink() for p in sources):
+        raise ValueError("symlink input directory")
+    output = destination(output)
+    # A new output cannot contain an existing root.
+    if output.exists() or any(within_directory(output, r) for r in roots):
         raise ValueError("output must be new and separate from inputs")
     required = policy.get("required_checks")
     if not isinstance(required, list) or not required or any(not isinstance(n, str) or not CHECK.fullmatch(n) for n in required) or len(set(required)) != len(required):

@@ -14,12 +14,14 @@ python3 -m agentguard --policy examples/policy.json --evidence examples/evidence
 
 Expect `"status": "PASS"` and exit 0. An invalid record returns `FAIL` and exit 1. The [five-minute walkthrough](docs/quickstart.md) runs a real test, breaks it, rejects stale evidence and recovers.
 
-## Install the alpha
+For a bug fix, try [Before/After Evidence Verification](docs/before-after.md) to check a specific wrong result and its correction across two revisions. Use the same reviewed probe, a fresh run ID and separate protected directories. Recollect both phases with the v2 runner if you used an earlier candidate. See the [0.1.0a8 Alpha notes](docs/releases/v0.1.0a8.md).
+
+## Install the Alpha
 
 Start in a fresh directory with Git and Python 3.10+ including `venv`. Review the [release](https://github.com/benjaminw1949/agentguard/releases) and source before installation. Building from source may download setuptools.
 
 ```sh
-git clone --branch v0.1.0a7 --depth 1 https://github.com/benjaminw1949/agentguard.git
+git clone --branch v0.1.0a8 --depth 1 https://github.com/benjaminw1949/agentguard.git
 cd agentguard
 python3 -m venv .venv
 . .venv/bin/activate
@@ -29,12 +31,13 @@ agentguard-collect --help
 agentguard-test --help
 agentguard-merge --help
 agentguard-decision --help
+agentguard-compare --help
 ```
 
 For an offline installation, use the downloaded release wheel in a fresh, activated environment, from the directory containing the wheel.
 
 ```sh
-python3 -m pip install --no-index --no-deps ./orqanta_agentguard-0.1.0a7-py3-none-any.whl
+python3 -m pip install --no-index --no-deps ./orqanta_agentguard-0.1.0a8-py3-none-any.whl
 ```
 
 ## How it works
