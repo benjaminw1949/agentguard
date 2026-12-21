@@ -103,6 +103,7 @@ class Comparison(unittest.TestCase):
             raw = (original / path.name).read_text()
             for mutation in [
                 lambda m, c, a: m.pop("runner"),
+                lambda m, c, a: m.update(commit="0"*40),
                 lambda m, c, a: m["checks"].update(extra=c),
                 lambda m, c, a: c.update(exit_code=phase == "before"),
                 lambda m, c, a: c.update(exit_code=2),

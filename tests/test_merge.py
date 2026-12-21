@@ -160,9 +160,15 @@ class MergeTests(unittest.TestCase):
                     for root in (self.a, self.b) for p in (root, *root.rglob("*"))}
 
         before = snapshot()
-        for inputs in ([alias, nested], [nested, alias], [self.a, alias]):
+        for inputs in ([alias, nested], [nested, alias]):
             with self.assertRaisesRegex(ValueError, "overlapping input directories"):
                 merge(inputs, self.output, POLICY, HEAD)
+        # A symlink resolves to a duplicate spelling. Case aliases may
+        # retain distinct spellings even with identical directory identities.
+        reason = ("duplicate input directory" if self.a.resolve() == alias.resolve()
+                  else "overlapping input directories")
+        with self.assertRaisesRegex(ValueError, reason):
+            merge([self.a, alias], self.output, POLICY, HEAD)
         for dest in (alias / "new", alias / "new" / "sub"):
             self.reject(output=dest)
         self.assertEqual(snapshot(), before)
