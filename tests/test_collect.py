@@ -1,3 +1,5 @@
+import hashlib
+import json
 import subprocess
 import sys
 import tempfile
@@ -55,6 +57,92 @@ class CollectTests(unittest.TestCase):
     def test_output_inside_checkout(self):
         with self.assertRaises(ValueError):
             collect(self.repo, self.repo / "evidence", "tests", self.head, [sys.executable, "-c", "pass"])
+
+    def test_output_under_checkout_alias(self):
+        alias = self.base / "REPO"
+        if not alias.exists():
+            alias = self.repo
+        self.assertTrue(alias.samefile(self.repo))
+        (self.repo / ".gitignore").write_text("results/\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-qm", "ignore results")
+        head = self.git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "outside the checkout"):
+            collect(self.repo, alias / "results" / "nested", "tests", head,
+                    [sys.executable, "-c", "pass"])
+        self.assertFalse((self.repo / "results").exists())
+
+    def test_stable_probe_arguments_across_revisions(self):
+        probe = b"""import sys
+from product import args
+
+def observe():
+    return str(args == sys.argv == ['repro.py'] and
+               sys.orig_argv[1:] == ['-I', '-B', 'repro.py'])
+"""
+        (self.repo / "repro.py").write_bytes(probe)
+        (self.repo / "product.py").write_text("import sys\nargs = sys.argv.copy()\n")
+        policy = dict(check="tests", run="trial", expected="True", defect="False",
+                      probe_sha256=hashlib.sha256(probe).hexdigest())
+        for revision in ("one", "two"):
+            (self.repo / "tracked.txt").write_text(revision)
+            self.git("add", ".")
+            self.git("commit", "-qm", revision)
+            head = self.git("rev-parse", "HEAD")
+            out = self.base / revision
+            _, code = collect(self.repo, out, "tests", head, [], repro_policy=policy)
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads((out / "check.log").read_bytes())["commit"], head)
+
+    def test_duplicate_options_never_run_probe(self):
+        probe = b"from pathlib import Path\nPath('../ran').touch()\ndef observe(): return 'ok'\n"
+        (self.repo / "repro.py").write_bytes(probe)
+        self.git("add", "repro.py")
+        self.git("commit", "-qm", "probe")
+        policy = dict(check="tests", run="trial", expected="ok", defect="bad",
+                      probe_sha256=hashlib.sha256(probe).hexdigest())
+        good, bad = self.base / "good.json", self.base / "bad.json"
+        good.write_text(json.dumps(policy))
+        bad.write_text(json.dumps(policy | dict(probe_sha256="0"*64)))
+        for option, wrong in [("--repo", self.base), ("--output", self.base / "other"),
+                              ("--check", "other"), ("--expected-commit", self.head),
+                              ("--repro-policy", bad), ("--timeout", "1")]:
+            with self.subTest(option=option):
+                out = self.base / option
+                result = subprocess.run([
+                    sys.executable, "-m", "agentguard.collect", f"{option}={wrong}",
+                    "--repo", self.repo, "--output", out, "--check", "tests",
+                    "--expected-commit", self.git("rev-parse", "HEAD"),
+                    "--repro-policy", good, "--timeout", "300"],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("duplicate option", result.stderr)
+                self.assertFalse(out.exists())
+                self.assertFalse((self.base / "other").exists())
+                self.assertFalse((self.base / "ran").exists())
+
+    def test_repo_abbreviation_and_command_arguments(self):
+        result = subprocess.run([
+            sys.executable, "-m", "agentguard.collect", "--rep", self.repo,
+            "--output", self.out, "--check", "tests", "--expected-commit", self.head,
+            "--", sys.executable, "-c", "import sys; print(sys.argv[1:])", "--check", "other"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("['--check', 'other']", (self.out / "check.log").read_text())
+
+    def test_output_link_never_creates_target(self):
+        target = self.base / "outside"
+        self.out.symlink_to(target, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            self.run_check("pass")
+        self.assertFalse(target.exists())
+
+    def test_never_overwrite_manifest_link(self):
+        source = self.base / "protected"
+        source.write_text("original")
+        with self.assertRaises(FileExistsError):
+            self.run_check("from pathlib import Path; Path('../out/manifest.json').symlink_to('../protected')")
+        self.assertEqual(source.read_text(), "original")
 
     def test_output_exists(self):
         self.out.mkdir()

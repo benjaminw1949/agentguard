@@ -148,5 +148,40 @@ class MergeTests(unittest.TestCase):
         self.reject()
 
 
+    def test_filesystem_aliases_and_input_immutability(self):
+        nested = self.make("a/nested", "docs")
+        alias = self.base / "A"
+        if not alias.exists():
+            alias.symlink_to(self.a, target_is_directory=True)
+        self.assertTrue(alias.samefile(self.a))
+
+        def snapshot():
+            return {p: (p.stat().st_ino, p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                    for root in (self.a, self.b) for p in (root, *root.rglob("*"))}
+
+        before = snapshot()
+        for inputs in ([alias, nested], [nested, alias], [self.a, alias]):
+            with self.assertRaisesRegex(ValueError, "overlapping input directories"):
+                merge(inputs, self.output, POLICY, HEAD)
+        for dest in (alias / "new", alias / "new" / "sub"):
+            self.reject(output=dest)
+        self.assertEqual(snapshot(), before)
+        self.assertFalse(self.output.exists())
+
+    def test_dangling_output_and_parent(self):
+        target = self.base / "outside"
+        link = self.base / "link"
+        link.symlink_to(target, target_is_directory=True)
+        for dest in (link, link / "child"):
+            with self.assertRaises((OSError, ValueError)):
+                merge([self.a, self.b], dest, POLICY, HEAD)
+            self.assertFalse(target.exists())
+
+    def test_symlink_input_root(self):
+        link = self.base / "link"
+        link.symlink_to(self.a, target_is_directory=True)
+        self.reject(sources=[link, self.b])
+
+
 if __name__ == "__main__":
     unittest.main()
