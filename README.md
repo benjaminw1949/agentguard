@@ -16,6 +16,8 @@ Expect `"status": "PASS"` and exit 0. An invalid record returns `FAIL` and exit 
 
 For a bug fix, try [Before/After Evidence Verification](docs/before-after.md) to check a specific wrong result and its correction across two revisions. Use the same reviewed probe, a fresh run ID and separate protected directories. Recollect both phases with the v2 runner if you used an earlier candidate. See the [0.1.0a8 Alpha notes](docs/releases/v0.1.0a8.md).
 
+The [0.1.0a9 candidate notes](docs/releases/v0.1.0a9.md) describe an optional [Trusted Acceptance Contract](docs/acceptance-contract.md). That candidate is local and unpublished. The install commands below install the published `v0.1.0a8` release.
+
 ## Install the Alpha
 
 Start in a fresh directory with Git and Python 3.10+ including `venv`. Review the [release](https://github.com/benjaminw1949/agentguard/releases) and source before installation. Building from source may download setuptools.
@@ -71,6 +73,6 @@ The collector records the test log, numeric exit code and Git state before and a
 
 ## Trust and license
 
-A digest checks integrity relative to a declaration. A dishonest producer can fabricate both. Use a trusted isolated producer and a separately approved policy. A pass alone never authorizes a merge or deployment. See [security and reporting](SECURITY.md).
+A digest checks integrity relative to a declaration. A dishonest producer can fabricate both. Use a trusted isolated producer and a separately approved policy. A pass alone never authorizes a merge or deployment. Static `--contract` validation does not execute tests; live acceptance is `agentguard-accept`. Digests, green badges, agent reports and the advisory command do not authorize a release. See [security and reporting](SECURITY.md).
 
 [Apache-2.0](LICENSE) covers this standalone project only. It grants no rights to other ORQANTA products or trademarks.

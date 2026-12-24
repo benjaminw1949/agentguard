@@ -21,15 +21,18 @@ def unique_pairs(pairs):
 def reject_constant(value):
     raise ValueError("non-standard JSON constant: " + value)
 
-def load(path):
-    with path.open("rb") as f:
-        raw = f.read(MAX_JSON + 1)
+def parse_json(raw):
     if len(raw) > MAX_JSON:
         raise ValueError("JSON input exceeds size limit")
     value = json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
     if not isinstance(value, dict):
         raise ValueError("JSON root must be an object")
     return value
+
+def load(path):
+    with path.open("rb") as f:
+        raw = f.read(MAX_JSON + 1)
+    return parse_json(raw)
 
 def artifact_path(root, name):
     if not isinstance(name, str) or not name or "\\" in name:
@@ -59,7 +62,12 @@ def digest(path):
             h.update(block)
     return h.hexdigest()
 
-def validate(policy, evidence, root, expected_commit=None):
+def validate(policy, evidence, root, expected_commit=None, *, contract=None, source=None, policy_bytes=None, contract_path=None):
+    if any(value is not None for value in (contract, source, policy_bytes, contract_path)):
+        from .contract import binding_errors
+        errors = binding_errors(contract, policy, policy_bytes, source, expected_commit, contract_path)
+        if errors:
+            return errors
     errors = []
     unknown = sorted(set(policy) - {"required_checks", "require_commit", "require_exit_code"})
     if unknown:
@@ -129,9 +137,21 @@ def main(argv=None):
     parser.add_argument("--evidence", required=True, type=Path)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--expected-commit")
+    parser.add_argument("--contract", type=Path)
+    parser.add_argument("--source", type=Path)
     args = parser.parse_args(argv)
+    if (args.contract or args.source) and (args.contract is None or args.source is None or args.expected_commit is None):
+        parser.error("--contract, --source and --expected-commit are required together")
     try:
-        errors = validate(load(args.policy), load(args.evidence), args.root, args.expected_commit)
+        if args.contract or args.source:
+            from .contract import read_bounded
+            policy_bytes = read_bounded(args.policy)
+            contract_bytes = read_bounded(args.contract)
+            errors = validate(parse_json(policy_bytes), load(args.evidence), args.root, args.expected_commit,
+                              contract=parse_json(contract_bytes), source=args.source,
+                              policy_bytes=policy_bytes, contract_path=args.contract)
+        else:
+            errors = validate(load(args.policy), load(args.evidence), args.root, args.expected_commit)
     except (OSError, ValueError, RuntimeError) as exc:
         errors = [str(exc)]
     print(json.dumps({"status": "FAIL" if errors else "PASS", "errors": errors}, indent=2))
