@@ -16,14 +16,14 @@ Expect `"status": "PASS"` and exit 0. An invalid record returns `FAIL` and exit 
 
 For a bug fix, try [Before/After Evidence Verification](docs/before-after.md) to check a specific wrong result and its correction across two revisions. Use the same reviewed probe, a fresh run ID and separate protected directories. Recollect both phases with the v2 runner if you used an earlier candidate. See the [0.1.0a8 Alpha notes](docs/releases/v0.1.0a8.md).
 
-The [0.1.0a9 candidate notes](docs/releases/v0.1.0a9.md) describe an optional [Trusted Acceptance Contract](docs/acceptance-contract.md). That candidate is local and unpublished. The install commands below install the published `v0.1.0a8` release.
+The [v0.1.0a9 GitHub prerelease](https://github.com/benjaminw1949/agentguard/releases/tag/v0.1.0a9) includes the optional [Trusted Acceptance Contract](docs/acceptance-contract.md). The [0.1.0a9 candidate notes](docs/releases/v0.1.0a9.md) preserve the prepublication state. The install commands below select the published a9 alpha from GitHub, not PyPI.
 
 ## Install the Alpha
 
 Start in a fresh directory with Git and Python 3.10+ including `venv`. Review the [release](https://github.com/benjaminw1949/agentguard/releases) and source before installation. Building from source may download setuptools.
 
 ```sh
-git clone --branch v0.1.0a8 --depth 1 https://github.com/benjaminw1949/agentguard.git
+git clone --branch v0.1.0a9 --depth 1 https://github.com/benjaminw1949/agentguard.git
 cd agentguard
 python3 -m venv .venv
 . .venv/bin/activate
@@ -34,12 +34,13 @@ agentguard-test --help
 agentguard-merge --help
 agentguard-decision --help
 agentguard-compare --help
+agentguard-accept --help
 ```
 
 For an offline installation, use the downloaded release wheel in a fresh, activated environment, from the directory containing the wheel.
 
 ```sh
-python3 -m pip install --no-index --no-deps ./orqanta_agentguard-0.1.0a8-py3-none-any.whl
+python3 -m pip install --no-index --no-deps ./orqanta_agentguard-0.1.0a9-py3-none-any.whl
 ```
 
 ## How it works
