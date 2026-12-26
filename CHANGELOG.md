@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a9 — 2026-12-24 · Alpha candidate
+
+- Add an optional [Trusted Acceptance Contract](docs/acceptance-contract.md). `agentguard --contract` binds a Git commit, the raw policy file, the required-check list and declared source-file SHA-256 digests, then runs the existing validator. This static check does not execute commands.
+- Add `agentguard-accept`. It runs only the contract commands through the existing collector, rechecks the checkout, contract, policy and source bindings, and returns PASS only for that fresh execution.
+- Keep the 0.1.0a8 commands, manifests and policies valid when `--contract` is omitted.
+- Document placement and the unverified operating-system permission boundary in [ADR 0001](docs/adr/0001-acceptance-contract.md) and the [candidate notes](docs/releases/v0.1.0a9.md).
+
 ## 0.1.0a8 — 2026-12-22 · Alpha
 
 - Add optional `agentguard-collect --repro-policy` and `agentguard-compare` for a pinned regression probe across two revisions.

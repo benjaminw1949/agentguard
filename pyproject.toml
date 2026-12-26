@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orqanta-agentguard"
-version = "0.1.0a8"
+version = "0.1.0a9"
 description = "Offline, fail-closed validation of declared engineering release evidence"
 requires-python = ">=3.10"
 readme = "README.md"
@@ -17,6 +17,7 @@ agentguard-test = "agentguard.test_runner:main"
 agentguard-merge = "agentguard.merge:main"
 agentguard-compare = "agentguard.compare:main"
 agentguard-decision = "agentguard.decision:main"
+agentguard-accept = "agentguard.accept:main"
 
 [tool.setuptools]
 packages = ["agentguard"]

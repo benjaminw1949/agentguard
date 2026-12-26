@@ -1,5 +1,6 @@
 """Verify packaged commands from outside the source tree using temporary Git fixtures."""
 import argparse
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -11,6 +12,10 @@ def main():
     parser.add_argument("--bin-dir", required=True, type=Path)
     args = parser.parse_args()
     bin_dir = args.bin_dir.resolve(strict=True)
+    help_run = subprocess.run([str(bin_dir / "agentguard-accept"), "--help"], capture_output=True, text=True)
+    if help_run.returncode != 0 or "--contract" not in help_run.stdout or "--evidence" in help_run.stdout:
+        raise RuntimeError("agentguard-accept help failed:\n" + help_run.stdout + help_run.stderr)
+    print("INSTALLED_SMOKE accept-help: PASS", flush=True)
     with tempfile.TemporaryDirectory(prefix="agentguard-smoke-") as tmp:
         base = Path(tmp)
         advisory = subprocess.run([str(bin_dir / "agentguard-decision"), "--validation", "fail",
@@ -65,6 +70,33 @@ def main():
                 subprocess.run([str(bin_dir / "agentguard-merge"), "--input", str(out), "--input", str(second), "--output", str(combined), "--policy", str(combined_policy), "--expected-commit", head], cwd=base, check=True)
                 subprocess.run([str(bin_dir / "agentguard"), "--policy", str(combined_policy), "--evidence", str(combined / "manifest.json"), "--root", str(combined), "--expected-commit", head], cwd=base, check=True)
                 print("INSTALLED_SMOKE merge: PASS", flush=True)
+                sample = tests / "test_sample.py"
+                contract = {
+                    "contract_version": 1,
+                    "commit": head,
+                    "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+                    "required_checks": ["unit-tests"],
+                    "source_bindings": {"tests/test_sample.py": hashlib.sha256(sample.read_bytes()).hexdigest()},
+                    "commands": {"unit-tests": [str(bin_dir / "agentguard-test"), "--start-directory", "tests"]},
+                }
+                contract_path = base / "contract.json"
+                contract_path.write_text(json.dumps(contract, indent=2) + "\n", encoding="utf-8")
+                accepted = base / "accepted"
+                ran = subprocess.run([str(bin_dir / "agentguard-accept"), "--contract", str(contract_path),
+                                      "--source", str(repo), "--policy", str(policy), "--output", str(accepted)],
+                                     cwd=base, capture_output=True, text=True)
+                if ran.returncode != 0:
+                    raise RuntimeError("accept smoke failed:\n" + ran.stdout + ran.stderr)
+                accepted_result = json.loads(ran.stdout)
+                if accepted_result.get("status") != "PASS" or accepted_result.get("mode") != "execute":
+                    raise RuntimeError("unexpected accept result: " + ran.stdout)
+                sample.write_text(sample.read_text() + "\n# weakened\n", encoding="utf-8")
+                rejected = subprocess.run([str(bin_dir / "agentguard-accept"), "--contract", str(contract_path),
+                                           "--source", str(repo), "--policy", str(policy), "--output", str(base / "rejected")],
+                                          cwd=base, capture_output=True, text=True)
+                if rejected.returncode == 0 or '"status": "PASS"' in rejected.stdout:
+                    raise RuntimeError("weakened accept smoke returned success:\n" + rejected.stdout + rejected.stderr)
+                print("INSTALLED_SMOKE accept: PASS", flush=True)
     return 0
 
 
