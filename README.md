@@ -58,7 +58,7 @@ Reviewed Git checkout + approved command
 Trusted policy + expected commit -> agentguard -> PASS or FAIL -> reviewer
 ```
 
-The [portable workflow](docs/agent-workflow.md) includes Codex, Claude Code and OpenCode instruction examples. They use the same CLI. The separate [advisory command](docs/advisory-decision.md) defaults to local rules. Its experimental NVIDIA adapter requires explicit opt-in and cannot change the gate.
+The [CI starter](docs/ci-starter.md) documents a synthetic evaluation and bounded compatibility checks. The [portable workflow](docs/agent-workflow.md) includes Codex, Claude Code and OpenCode instruction examples. They use the same CLI. The separate [advisory command](docs/advisory-decision.md) defaults to local rules. Its experimental NVIDIA adapter requires explicit opt-in and cannot change the gate.
 
 ## Check this repository
 
