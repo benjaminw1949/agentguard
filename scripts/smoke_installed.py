@@ -2,30 +2,47 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
+import sysconfig
 import tempfile
 from pathlib import Path
 
 
+def installed_command(bin_dir, name, *, windows=None):
+    """Resolve only a launcher in the supplied scripts directory."""
+    if windows is None:
+        windows = os.name == "nt"
+    launcher = bin_dir / (name + (".exe" if windows else ""))
+    if not launcher.is_file():
+        raise FileNotFoundError(f"Missing installed command: {launcher.name}")
+    return str(launcher)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin-dir", required=True, type=Path)
+    parser.add_argument("--bin-dir", type=Path,
+                        help="installed scripts directory (defaults to the active Python environment)")
     args = parser.parse_args()
-    bin_dir = args.bin_dir.resolve(strict=True)
-    help_run = subprocess.run([str(bin_dir / "agentguard-accept"), "--help"], capture_output=True, text=True)
+    bin_dir = (args.bin_dir or Path(sysconfig.get_path("scripts"))).resolve(strict=True)
+    commands = {name: installed_command(bin_dir, name) for name in (
+        "agentguard", "agentguard-accept", "agentguard-collect",
+        "agentguard-decision", "agentguard-merge", "agentguard-test",
+    )}
+    help_run = subprocess.run([commands["agentguard-accept"], "--help"], capture_output=True, text=True)
     if help_run.returncode != 0 or "--contract" not in help_run.stdout or "--evidence" in help_run.stdout:
         raise RuntimeError("agentguard-accept help failed:\n" + help_run.stdout + help_run.stderr)
     print("INSTALLED_SMOKE accept-help: PASS", flush=True)
-    with tempfile.TemporaryDirectory(prefix="agentguard-smoke-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="agentguard smoke ") as tmp:
         base = Path(tmp)
-        advisory = subprocess.run([str(bin_dir / "agentguard-decision"), "--validation", "fail",
+        advisory = subprocess.run([commands["agentguard-decision"], "--validation", "fail",
                                    "--action", "delete", "--risk", "high"], cwd=base,
                                   capture_output=True, text=True, check=True)
         result = json.loads(advisory.stdout)
         if result != {"advisory_only": True, "classification": "repair_evidence",
                       "source": "deterministic", "reason": "local_rules"}:
             raise RuntimeError("unexpected installed advisory result")
-        rejected = subprocess.run([str(bin_dir / "agentguard-decision"), "--validation", "private-invalid"],
+        rejected = subprocess.run([commands["agentguard-decision"], "--validation", "private-invalid"],
                                   cwd=base, capture_output=True, text=True)
         if rejected.returncode != 2 or "private-invalid" in rejected.stdout + rejected.stderr:
             raise RuntimeError("installed advisory argument privacy failed")
@@ -54,21 +71,21 @@ def main():
             git("commit", "-qm", name)
             head = git("rev-parse", "HEAD")
             out = base / name
-            collected = subprocess.run([str(bin_dir / "agentguard-collect"), "--repo", str(repo), "--output", str(out), "--check", "unit-tests", "--expected-commit", head, "--", str(bin_dir / "agentguard-test"), "--start-directory", "tests"], cwd=base)
+            collected = subprocess.run([commands["agentguard-collect"], "--repo", str(repo), "--output", str(out), "--check", "unit-tests", "--expected-commit", head, "--", commands["agentguard-test"], "--start-directory", "tests"], cwd=base)
             if collected.returncode != expected:
                 raise RuntimeError(f"{name}: collection returned {collected.returncode}, expected {expected}")
-            validated = subprocess.run([str(bin_dir / "agentguard"), "--policy", str(policy), "--evidence", str(out / "manifest.json"), "--root", str(out), "--expected-commit", head], cwd=base)
+            validated = subprocess.run([commands["agentguard"], "--policy", str(policy), "--evidence", str(out / "manifest.json"), "--root", str(out), "--expected-commit", head], cwd=base)
             if validated.returncode != expected:
                 raise RuntimeError(f"{name}: validation returned {validated.returncode}, expected {expected}")
             print(f"INSTALLED_SMOKE {name}: PASS", flush=True)
             if name == "real":
                 second = base / "second"
-                subprocess.run([str(bin_dir / "agentguard-collect"), "--repo", str(repo), "--output", str(second), "--check", "second-check", "--expected-commit", head, "--", str(bin_dir / "agentguard-test"), "--start-directory", "tests"], cwd=base, check=True)
+                subprocess.run([commands["agentguard-collect"], "--repo", str(repo), "--output", str(second), "--check", "second-check", "--expected-commit", head, "--", commands["agentguard-test"], "--start-directory", "tests"], cwd=base, check=True)
                 combined_policy = base / "combined-policy.json"
                 combined_policy.write_text(json.dumps({"required_checks": ["unit-tests", "second-check"], "require_commit": True, "require_exit_code": True}))
                 combined = base / "combined"
-                subprocess.run([str(bin_dir / "agentguard-merge"), "--input", str(out), "--input", str(second), "--output", str(combined), "--policy", str(combined_policy), "--expected-commit", head], cwd=base, check=True)
-                subprocess.run([str(bin_dir / "agentguard"), "--policy", str(combined_policy), "--evidence", str(combined / "manifest.json"), "--root", str(combined), "--expected-commit", head], cwd=base, check=True)
+                subprocess.run([commands["agentguard-merge"], "--input", str(out), "--input", str(second), "--output", str(combined), "--policy", str(combined_policy), "--expected-commit", head], cwd=base, check=True)
+                subprocess.run([commands["agentguard"], "--policy", str(combined_policy), "--evidence", str(combined / "manifest.json"), "--root", str(combined), "--expected-commit", head], cwd=base, check=True)
                 print("INSTALLED_SMOKE merge: PASS", flush=True)
                 sample = tests / "test_sample.py"
                 contract = {
@@ -77,12 +94,12 @@ def main():
                     "policy_sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
                     "required_checks": ["unit-tests"],
                     "source_bindings": {"tests/test_sample.py": hashlib.sha256(sample.read_bytes()).hexdigest()},
-                    "commands": {"unit-tests": [str(bin_dir / "agentguard-test"), "--start-directory", "tests"]},
+                    "commands": {"unit-tests": [commands["agentguard-test"], "--start-directory", "tests"]},
                 }
                 contract_path = base / "contract.json"
                 contract_path.write_text(json.dumps(contract, indent=2) + "\n", encoding="utf-8")
                 accepted = base / "accepted"
-                ran = subprocess.run([str(bin_dir / "agentguard-accept"), "--contract", str(contract_path),
+                ran = subprocess.run([commands["agentguard-accept"], "--contract", str(contract_path),
                                       "--source", str(repo), "--policy", str(policy), "--output", str(accepted)],
                                      cwd=base, capture_output=True, text=True)
                 if ran.returncode != 0:
@@ -91,7 +108,7 @@ def main():
                 if accepted_result.get("status") != "PASS" or accepted_result.get("mode") != "execute":
                     raise RuntimeError("unexpected accept result: " + ran.stdout)
                 sample.write_text(sample.read_text() + "\n# weakened\n", encoding="utf-8")
-                rejected = subprocess.run([str(bin_dir / "agentguard-accept"), "--contract", str(contract_path),
+                rejected = subprocess.run([commands["agentguard-accept"], "--contract", str(contract_path),
                                            "--source", str(repo), "--policy", str(policy), "--output", str(base / "rejected")],
                                           cwd=base, capture_output=True, text=True)
                 if rejected.returncode == 0 or '"status": "PASS"' in rejected.stdout:
