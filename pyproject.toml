@@ -18,6 +18,7 @@ agentguard-merge = "agentguard.merge:main"
 agentguard-compare = "agentguard.compare:main"
 agentguard-decision = "agentguard.decision:main"
 agentguard-accept = "agentguard.accept:main"
+agentguard-noca-audit = "agentguard.noca_audit:main"
 
 [tool.setuptools]
 packages = ["agentguard"]
