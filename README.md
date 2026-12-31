@@ -60,6 +60,8 @@ Trusted policy + expected commit -> agentguard -> PASS or FAIL -> reviewer
 
 The [CI starter](docs/ci-starter.md) documents a synthetic evaluation and bounded compatibility checks. The [portable workflow](docs/agent-workflow.md) includes Codex, Claude Code and OpenCode instruction examples. They use the same CLI. The separate [advisory command](docs/advisory-decision.md) defaults to local rules. Its experimental NVIDIA adapter requires explicit opt-in and cannot change the gate.
 
+The experimental [offline NOCA audit summary](docs/noca-audit.md) reads saved event pages and grants no authority. AgentGuard does not run it automatically. **Never configure it as a required check.** Even an empty page exits 0 and can yield a passing collector record.
+
 ## Check this repository
 
 Run from a clean, committed checkout with a fresh evidence directory outside it. This self-check uses the checkout's own HEAD for demonstration. A release controller must supply an independently approved revision.

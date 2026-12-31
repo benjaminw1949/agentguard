@@ -19,6 +19,35 @@ def installed_command(bin_dir, name, *, windows=None):
     return str(launcher)
 
 
+def smoke_noca_audit(base, *command):
+    page = base / "private-events.json"
+    raw = b'{"events":[{"seq":1,"kind":"audit","data":{"note":"private-payload"}}]}'
+    page.write_bytes(raw)
+
+    def run(*extra):
+        result = subprocess.run([*command, "--events", str(page), *extra], cwd=base,
+                                capture_output=True, text=True)
+        if "private" in result.stdout + result.stderr:
+            raise RuntimeError("NOCA audit exposed input or arguments")
+        return result
+
+    valid = run()
+    summary = json.loads(valid.stdout)
+    if (valid.returncode != 0 or summary.get("event_count") != 1
+            or summary.get("advisory_only") is not True or summary.get("authorization") is not False
+            or summary.get("source_authenticity") != "unverified"
+            or summary.get("completeness") != "unverified"):
+        raise RuntimeError("unexpected NOCA audit summary")
+    invalid_args = run("private-extra.json")
+    if invalid_args.returncode != 2 or invalid_args.stdout:
+        raise RuntimeError("NOCA audit argument handling failed")
+    page.write_bytes(raw.replace(b"private-payload", b"\xed\xa0\x80"))
+    invalid = run()
+    if invalid.returncode != 1 or json.loads(invalid.stdout) != {
+            "status": "INVALID_INPUT", "advisory_only": True, "authorization": False}:
+        raise RuntimeError("NOCA audit accepted malformed UTF-8 or returned the wrong error")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path,
@@ -27,7 +56,7 @@ def main():
     bin_dir = (args.bin_dir or Path(sysconfig.get_path("scripts"))).resolve(strict=True)
     commands = {name: installed_command(bin_dir, name) for name in (
         "agentguard", "agentguard-accept", "agentguard-collect",
-        "agentguard-decision", "agentguard-merge", "agentguard-test",
+        "agentguard-decision", "agentguard-merge", "agentguard-noca-audit", "agentguard-test",
     )}
     help_run = subprocess.run([commands["agentguard-accept"], "--help"], capture_output=True, text=True)
     if help_run.returncode != 0 or "--contract" not in help_run.stdout or "--evidence" in help_run.stdout:
@@ -47,6 +76,8 @@ def main():
         if rejected.returncode != 2 or "private-invalid" in rejected.stdout + rejected.stderr:
             raise RuntimeError("installed advisory argument privacy failed")
         print("INSTALLED_SMOKE advisory: PASS", flush=True)
+        smoke_noca_audit(base, commands["agentguard-noca-audit"])
+        print("INSTALLED_SMOKE noca-audit: PASS", flush=True)
         repo = base / "target"
         repo.mkdir()
         tests = repo / "tests"
